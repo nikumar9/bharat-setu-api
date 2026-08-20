@@ -1,4 +1,5 @@
 import httpx
+import logging
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -23,6 +24,7 @@ from app.store import TransactionStore
 from app.weather import WeatherService, normalize_weather_result
 
 router = APIRouter()
+logger = logging.getLogger("uvicorn.error")
 
 
 def get_store(request: Request) -> TransactionStore:
@@ -62,6 +64,14 @@ async def enforce_rate_limit(
         limit=limit,
     )
     if not result.allowed:
+        logger.warning(
+            "rate_limit.exceeded bucket=%s client=%s limit=%s retry_after_s=%s request_id=%s",
+            bucket,
+            client_id,
+            limit,
+            result.retry_after_seconds,
+            getattr(request.state, "request_id", None),
+        )
         raise HTTPException(
             status_code=429,
             detail="Rate limit exceeded",
@@ -82,21 +92,30 @@ async def search_weather(
     store: TransactionStore = Depends(get_store),
     client: OANClient = Depends(get_oan_client),
 ) -> WeatherSearchAccepted:
+    request_id = getattr(request.state, "request_id", None)
+    user = getattr(request.state, "user", None) or {}
+    logger.info(
+        "weather.search.received request_id=%s user=%s lat=%s lon=%s",
+        request_id,
+        user.get("sub") or user.get("mobile") or user.get("unique_id"),
+        body.latitude,
+        body.longitude,
+    )
     await enforce_rate_limit(
         request,
         bucket="weather-search",
         limit=request.app.state.settings.weather_rate_limit_per_minute,
     )
     service = WeatherService(request.app.state.settings, store, client)
-    cached_transaction = await store.get_cached_forecast(body.latitude, body.longitude)
-    if cached_transaction is not None:
-        return WeatherSearchAccepted(
-            transaction_id=cached_transaction.transaction_id,
-            message_id=cached_transaction.message_id,
-            status=cached_transaction.status,
-            cached=True,
-        )
+
     transaction = await service.search(body)
+    logger.info(
+        "weather.search.accepted request_id=%s transaction_id=%s status=%s error=%s",
+        request_id,
+        transaction.transaction_id,
+        transaction.status,
+        transaction.error,
+    )
     return WeatherSearchAccepted(
         transaction_id=transaction.transaction_id,
         message_id=transaction.message_id,
@@ -280,7 +299,7 @@ async def get_weather_result(
 
 
 @router.post(
-    "/protocol/on_search",
+    "/bap-webhook/on_search",
     response_model=BecknAck,
     tags=["OAN protocol"],
 )

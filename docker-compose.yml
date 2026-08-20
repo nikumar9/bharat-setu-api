@@ -12,7 +12,7 @@ services:
       - ../bharat-oan-api/jwt_public_key.pem:/run/secrets/bharat-oan-jwt-public.pem:ro
     environment:
       REDIS_URL: redis://redis:6379/0
-      OAN_DOMAIN: weather-info:oan:india
+      OAN_DOMAIN: weather-forecast:oan:kenya
       BAP_ID: ${BAP_ID}
       BAP_ENDPOINT: ${BAP_ENDPOINT}
       BAP_URI: ${BAP_URI}
@@ -20,12 +20,7 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/ready', timeout=2)"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 5s
+    
     restart: unless-stopped
     networks:
       seeker_internal:

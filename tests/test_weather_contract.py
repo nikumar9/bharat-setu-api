@@ -115,7 +115,7 @@ async def test_rate_limiter_rejects_requests_over_fixed_window_limit() -> None:
 
 def test_default_domain_matches_local_weather_network() -> None:
     settings = Settings()
-    assert settings.oan_domain == "weather-info:oan:india"
+    assert settings.oan_domain == "weather-forecast:oan:kenya"
     assert settings.bap_id == "bharat-setu-bap"
 
 

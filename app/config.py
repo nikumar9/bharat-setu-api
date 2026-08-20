@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     bharat_oan_api_url: AnyHttpUrl = Field(default="http://sva_app:8000/api")
     assistant_timeout_seconds: float = 120.0
 
-    oan_domain: str = "weather-info:oan:india"
+    oan_domain: str = "weather-forecast:oan:kenya"
     oan_version: str = "0.0.1"
     bap_id: str = "bharat-setu-bap"
     bap_uri: AnyHttpUrl = Field(default="http://bap-onix-adapter:8081/bharat-setu/receiver")

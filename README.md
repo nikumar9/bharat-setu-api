@@ -7,7 +7,7 @@ Standalone, weather-focused seeker backend for the Open Agri Network (OAN). It i
 Implemented:
 
 - FastAPI application and OpenAPI documentation
-- `weather-info:oan:india` as the dedicated Bharat Setu weather domain
+- `weather-forecast:oan:kenya` as the dedicated Bharat Setu weather domain
 - Weather search by latitude and longitude
 - Async OAN `/search` transport
 - `on_search` callback correlation by `transaction_id`
@@ -26,7 +26,7 @@ Implemented:
 
 Bharat Setu does not deploy ONIX, gateway, registry, or weather providers. Those are shared OAN infrastructure dependencies. The infrastructure owner must supply a BAP endpoint and configure its receiver to forward Bharat Setu callbacks to `/api/v1/protocol/on_search`.
 
-The existing provider and ONIX routes support both `weather-forecast:oan:kenya` and `weather-info:oan:india` in parallel. The existing Bharat OAN application remains on the Kenya domain; Bharat Setu uses `bharat-setu-bap` on the India domain.
+The existing provider and ONIX routes support both `weather-forecast:oan:kenya` and `weather-forecast:oan:kenya` in parallel. The existing Bharat OAN application remains on the Kenya domain; Bharat Setu uses `bharat-setu-bap` on the India domain.
 
 The shared BAP ONIX deployment must expose dedicated handlers at `/bharat-setu/caller/` and `/bharat-setu/receiver/` using the `bharat-setu-bap` signer. Do not point Bharat Setu at the existing `/bap/*` handlers because those sign and route as `bap-network` for the old application.
 

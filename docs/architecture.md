@@ -46,7 +46,7 @@ ONIX verifies network signatures before forwarding callbacks. The API validates 
 
 ## Domain Decision
 
-`OAN_DOMAIN` defaults to `weather-info:oan:india` for Bharat Setu. Shared BPP/provider routing retains `weather-forecast:oan:kenya` for the existing Bharat OAN application and adds the India domain in parallel.
+`OAN_DOMAIN` defaults to `weather-forecast:oan:kenya` for Bharat Setu. Shared BPP/provider routing retains `weather-forecast:oan:kenya` for the existing Bharat OAN application and adds the India domain in parallel.
 
 ## Shared Infrastructure Boundary
 

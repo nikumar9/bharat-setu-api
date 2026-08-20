@@ -1,4 +1,6 @@
+import logging
 from datetime import datetime, timedelta, timezone
+from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
@@ -15,6 +17,8 @@ from app.models import (
 )
 from app.oan import OANClient
 from app.store import TransactionStore
+
+logger = logging.getLogger("uvicorn.error")
 
 
 def build_weather_search_payload(
@@ -187,12 +191,17 @@ class WeatherService:
         self.client = client
 
     async def search(self, request: WeatherSearchRequest) -> WeatherTransaction:
-        cached = await self.store.get_cached_forecast(request.latitude, request.longitude)
-        if cached is not None:
-            return cached
-
+        started_at = perf_counter()
         payload = build_weather_search_payload(request, self.settings)
         context = payload["context"]
+        logger.info(
+            "weather.search.start transaction_id=%s message_id=%s lat=%s lon=%s domain=%s",
+            context["transaction_id"],
+            context["message_id"],
+            request.latitude,
+            request.longitude,
+            self.settings.oan_domain,
+        )
         now = datetime.now(timezone.utc)
         transaction = WeatherTransaction(
             transaction_id=context["transaction_id"],
@@ -205,6 +214,10 @@ class WeatherService:
             request_payload=payload,
         )
         await self.store.save(transaction)
+        logger.debug(
+            "weather.search.transaction_saved transaction_id=%s",
+            transaction.transaction_id,
+        )
 
         try:
             response = await self.client.search(payload)
@@ -219,18 +232,38 @@ class WeatherService:
                 )
             except ValueError:
                 pass
+            logger.warning(
+                "weather.search.failed transaction_id=%s reason=http_status status=%s duration_ms=%.2f detail=%s",
+                transaction.transaction_id,
+                exc.response.status_code,
+                (perf_counter() - started_at) * 1000,
+                detail,
+            )
             return await self.store.update(
                 transaction.transaction_id,
                 status="failed",
                 error=str(detail),
             )
         except httpx.TimeoutException:
+            logger.warning(
+                "weather.search.failed transaction_id=%s reason=timeout timeout_s=%s duration_ms=%.2f",
+                transaction.transaction_id,
+                self.settings.oan_request_timeout_seconds,
+                (perf_counter() - started_at) * 1000,
+            )
             return await self.store.update(
                 transaction.transaction_id,
                 status="failed",
                 error="OAN weather search timed out",
             )
-        except httpx.RequestError:
+        except httpx.RequestError as exc:
+            logger.warning(
+                "weather.search.failed transaction_id=%s reason=request_error duration_ms=%.2f error=%s: %s",
+                transaction.transaction_id,
+                (perf_counter() - started_at) * 1000,
+                type(exc).__name__,
+                exc,
+            )
             return await self.store.update(
                 transaction.transaction_id,
                 status="failed",
@@ -238,6 +271,13 @@ class WeatherService:
             )
 
         status, error = classify_oan_response(response)
+        logger.info(
+            "weather.search.classified transaction_id=%s status=%s duration_ms=%.2f error=%s",
+            transaction.transaction_id,
+            status,
+            (perf_counter() - started_at) * 1000,
+            error,
+        )
         transaction = await self.store.update(
             transaction.transaction_id,
             status=status,
@@ -249,5 +289,10 @@ class WeatherService:
             await self.store.cache_forecast(
                 transaction,
                 ttl_seconds=self.settings.forecast_cache_ttl_seconds,
+            )
+            logger.info(
+                "weather.search.cached transaction_id=%s ttl_s=%s",
+                transaction.transaction_id,
+                self.settings.forecast_cache_ttl_seconds,
             )
         return transaction
